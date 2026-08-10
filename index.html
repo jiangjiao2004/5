@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>山海异闻录：克苏鲁之影 - 战术对战系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        void: '#050c09',
+                        abyss: '#091510',
+                        parchment: '#13281f',
+                        gold: '#d97706',
+                        san: '#10b981',
+                        crimson: '#e11d48'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050c09;
+            color: #e2e8f0;
+            font-family: system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+        .parchment-card {
+            background: linear-gradient(135deg, rgba(19, 40, 31, 0.95) 0%, rgba(9, 21, 16, 0.98) 100%);
+            border: 1px solid rgba(217, 119, 6, 0.35);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+        }
+        .rarity-R { border-color: #64748b; color: #cbd5e1; }
+        .rarity-SR { border-color: #a855f7; color: #e9d5ff; }
+        .rarity-SSR { border-color: #f59e0b; color: #fef3c7; box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
+        
+        .grid-cell {
+            aspect-ratio: 1 / 1;
+            transition: all 0.2s ease;
+        }
+        .grid-cell.selectable-move {
+            border-color: #10b981 !important;
+            background-color: rgba(16, 185, 129, 0.2) !important;
+            cursor: pointer;
+            box-shadow: inset 0 0 8px rgba(16, 185, 129, 0.4);
+        }
+        .grid-cell.selectable-move:hover {
+            background-color: rgba(16, 185, 129, 0.4) !important;
+        }
+        .grid-cell.selectable-attack {
+            border-color: #f43f5e !important;
+            background-color: rgba(244, 63, 94, 0.25) !important;
+            cursor: pointer;
+            box-shadow: inset 0 0 8px rgba(244, 63, 94, 0.5);
+        }
+        .grid-cell.selectable-attack:hover {
+            background-color: rgba(244, 63, 94, 0.45) !important;
+        }
+        .grid-cell.selectable-skill {
+            border-color: #c084fc !important;
+            background-color: rgba(192, 132, 252, 0.25) !important;
+            cursor: pointer;
+            box-shadow: inset 0 0 8px rgba(192, 132, 252, 0.5);
+        }
+        .grid-cell.selectable-skill:hover {
+            background-color: rgba(192, 132, 252, 0.45) !important;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #050c09; }
+        ::-webkit-scrollbar-thumb { background: #1e3a2f; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d97706; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col justify-between select-none">
+
+    <!-- Header with Core Resources -->
+    <header class="bg-abyss/90 border-b border-amber-900/40 p-2 sm:p-3 flex justify-between items-center z-20 backdrop-blur shrink-0">
+        <div class="flex items-center space-x-2 sm:space-x-4">
+            <h1 class="text-sm sm:text-base font-serif font-bold tracking-widest text-amber-500 flex items-center gap-1.5">
+                <span class="text-emerald-400">👁</span> 山海异闻录 · 战术棋局
+            </h1>
+            <span class="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-amber-950/60 text-amber-300/80 border border-amber-800/40 hidden xs:inline-block">克苏鲁之影</span>
+        </div>
+        
+        <!-- Resources -->
+        <div class="flex items-center space-x-3 sm:space-x-5 text-xs sm:text-sm font-mono">
+            <div class="flex items-center gap-1" title="理智残页 (抽卡/升级)">
+                <span>📜</span>
+                <span class="text-emerald-300" id="res-dust">0</span>
+            </div>
+            <div class="flex items-center gap-1" title="古老血晶 (升级/升星)">
+                <span>🩸</span>
+                <span class="text-rose-300" id="res-blood">0</span>
+            </div>
+            <div class="flex items-center gap-1" title="异域星核 (升星突破)">
+                <span>💎</span>
+                <span class="text-cyan-300" id="res-core">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative overflow-hidden bg-void">
+        
+        <!-- 1. HOME TAB -->
+        <section id="tab-home" class="tab-content absolute inset-0 p-4 overflow-y-auto flex flex-col items-center justify-center">
+            <div class="max-w-xl w-full parchment-card p-6 rounded-xl border border-amber-700/60 text-center space-y-4">
+                <div class="text-4xl animate-pulse">🌌</div>
+                <h2 class="text-xl font-serif font-bold text-amber-400 tracking-wider">山海大荒 · 克苏鲁旧日入侵</h2>
+                <p class="text-xs sm:text-sm text-amber-200/80 leading-relaxed text-left bg-void/60 p-3.5 rounded border border-amber-900/40">
+                    大荒岁在混沌，遥远星空的不可名状旧日邪神破开归墟裂隙。山海异兽受异域高维污染，或狂暴溃烂、或长出复眼触须。
+                    作为<b>【观测者】</b>，你需要部署山海异兽，在战棋盘上通过移动、普攻与绝技压制污染、净化旧日！
+                </p>
+                <div class="grid grid-cols-3 gap-2 text-xs pt-2">
+                    <div class="bg-void/80 p-2.5 rounded border border-amber-900/30">
+                        <div class="text-amber-400 font-bold">已收集卡牌</div>
+                        <div id="home-owned-count" class="text-base font-mono text-emerald-400 mt-1">0/20</div>
+                    </div>
+                    <div class="bg-void/80 p-2.5 rounded border border-amber-900/30">
+                        <div class="text-amber-400 font-bold">出战队伍</div>
+                        <div id="home-squad-count" class="text-base font-mono text-cyan-400 mt-1">0/4</div>
+                    </div>
+                    <div class="bg-void/80 p-2.5 rounded border border-amber-900/30">
+                        <div class="text-amber-400 font-bold">净化 Boss</div>
+                        <div id="home-boss-count" class="text-base font-mono text-purple-400 mt-1">0/4</div>
+                    </div>
+                </div>
+                <button onclick="switchTab('stages')" class="w-full py-3 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 border border-amber-600/80 rounded font-serif font-bold text-amber-200 hover:border-amber-400 transition text-sm">
+                    开启远征大荒 ➔
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. DECK TAB -->
+        <section id="tab-deck" class="tab-content absolute inset-0 p-3 sm:p-4 overflow-y-auto hidden">
+            <div class="max-w-4xl mx-auto space-y-4">
+                <div class="flex justify-between items-center bg-abyss p-3 rounded border border-amber-900/40">
+                    <div>
+                        <h2 class="text-sm font-serif font-bold text-amber-300">出战部署与卡牌培育</h2>
+                        <p class="text-[11px] text-amber-200/60">编队序列上限 4 张。点击卡牌可进行升级与升星。</p>
+                    </div>
+                    <div class="text-xs font-mono text-amber-400">已部署: <span id="deck-count">0</span>/4</div>
+                </div>
+
+                <div class="text-xs font-serif font-bold text-amber-400">当前出战队伍 (阵法格):</div>
+                <div id="active-squad" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <!-- Squad slots -->
+                </div>
+
+                <div class="text-xs font-serif font-bold text-amber-400 pt-2">我的全部异兽库:</div>
+                <div id="owned-cards-grid" class="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+                    <!-- Owned Cards -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. GACHA TAB -->
+        <section id="tab-gacha" class="tab-content absolute inset-0 p-4 overflow-y-auto hidden flex flex-col items-center justify-center">
+            <div class="max-w-xl w-full my-auto space-y-5 text-center">
+                <div class="parchment-card rounded-xl p-6 relative overflow-hidden">
+                    <h2 class="text-lg font-serif font-bold text-amber-300 mb-1">虚空祭坛 · 羊皮纸解密</h2>
+                    <p class="text-xs text-amber-200/60 mb-3">消耗理智残页，自混沌星海中唤醒异兽真名</p>
+
+                    <div class="bg-void/80 border border-amber-900/50 p-2.5 rounded mb-4 max-w-xs mx-auto">
+                        <div class="flex justify-between text-[11px] text-amber-200/80 mb-1">
+                            <span>SSR 秘语保底进度</span>
+                            <span class="font-mono text-amber-400" id="pity-count">0/30</span>
+                        </div>
+                        <div class="w-full bg-abyss h-1.5 rounded-full overflow-hidden border border-amber-900/40">
+                            <div id="pity-bar" class="bg-gradient-to-r from-amber-600 to-amber-400 h-full w-0 transition-all"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center gap-4 text-xs mb-5 font-mono">
+                        <span class="text-slate-400">R: <b class="text-slate-200">70%</b></span>
+                        <span class="text-purple-400">SR: <b class="text-purple-300">25%</b></span>
+                        <span class="text-amber-400">SSR: <b class="text-amber-300">5%</b></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <button id="btn-free-gacha" onclick="doFreeGacha10()" class="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-purple-900 via-indigo-900 to-purple-900 border border-purple-400/80 hover:border-purple-300 rounded font-bold text-xs text-purple-200 transition shadow-lg flex items-center justify-center gap-2 mx-auto">
+                            <span>🎁 每日免费十连祈愿</span>
+                            <span id="free-gacha-status" class="text-[10px] bg-purple-950 px-2 py-0.5 rounded text-purple-300 border border-purple-700/60">(可领取)</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                        <button onclick="doGacha(1)" class="px-6 py-3 bg-emerald-950/80 border border-emerald-700/60 hover:border-emerald-400 rounded text-xs font-semibold text-emerald-200 transition flex items-center justify-center gap-2">
+                            <span>祈愿 1 次</span>
+                            <span class="font-mono text-emerald-400">(100 📜)</span>
+                        </button>
+                        <button onclick="doGacha(10)" class="px-6 py-3 bg-gradient-to-r from-amber-950 to-amber-900 border border-amber-600/80 hover:border-amber-400 rounded text-xs font-bold text-amber-200 transition flex items-center justify-center gap-2">
+                            <span>祈愿 10 次</span>
+                            <span class="font-mono text-amber-300">(1000 📜)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="gacha-results" class="min-h-[120px] flex flex-wrap justify-center gap-2 p-3 bg-abyss/60 rounded border border-amber-900/30">
+                    <div class="text-xs text-amber-200/40 my-auto">羊皮纸解密结果将展示于此处</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. STAGES TAB -->
+        <section id="tab-stages" class="tab-content absolute inset-0 p-3 sm:p-4 overflow-y-auto hidden">
+            <!-- Stage content rendered dynamically -->
+        </section>
+
+        <!-- 5. BATTLE TAB (Full Interactive System) -->
+        <section id="tab-battle" class="tab-content absolute inset-0 hidden flex flex-col bg-void p-2 sm:p-4">
+            <!-- Battle Header Info -->
+            <div class="flex justify-between items-center bg-abyss p-2 rounded border border-amber-900/40 text-xs mb-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <span id="battle-stage-title" class="font-serif font-bold text-amber-300">关卡名称</span>
+                    <span id="battle-round-counter" class="text-slate-400 font-mono text-[11px]">第 1 回合</span>
+                    <span id="battle-turn-indicator" class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold">己方回合</span>
+                </div>
+                <button onclick="surrenderBattle()" class="px-3 py-1 bg-rose-950/80 text-rose-300 border border-rose-800 rounded hover:bg-rose-900 text-xs transition">撤退</button>
+            </div>
+
+            <!-- Battle Grid Map Area -->
+            <div class="flex-1 flex items-center justify-center p-1 overflow-auto">
+                <div id="battle-grid" class="grid grid-cols-6 gap-1.5 sm:gap-2 w-full max-w-xl mx-auto bg-abyss/90 p-2 sm:p-3 rounded-lg border border-amber-900/50 shadow-2xl relative">
+                    <!-- 6x4 Battle Grid Cells -->
+                </div>
+            </div>
+
+            <!-- Action Controller Panel & Battle Log -->
+            <div class="bg-abyss/95 border border-amber-900/50 rounded-lg p-2 sm:p-3 mt-2 max-w-xl mx-auto w-full text-xs shrink-0 space-y-2 shadow-2xl">
+                <!-- Unit Info Summary -->
+                <div id="unit-info-panel" class="min-h-[42px] flex items-center justify-between text-amber-200/90 bg-void/60 p-2 rounded border border-amber-900/30">
+                    <div class="text-amber-200/60 italic">点击己方角色展开战术指令（移动 / 普攻 / 绝技 / 待机）。全员行动后会自动回合结束，也可点击右侧按钮提前结束。</div>
+                </div>
+
+                <!-- Action Button Toolbar -->
+                <div id="battle-action-bar" class="grid grid-cols-5 gap-1.5 pt-1 border-t border-amber-900/30 hidden">
+                    <button id="btn-action-move" onclick="setBattleCmd('move')" class="py-2 bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/50 rounded font-bold text-[11px] transition shadow">👣 移动</button>
+                    <button id="btn-action-atk" onclick="setBattleCmd('attack')" class="py-2 bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-600/50 rounded font-bold text-[11px] transition shadow">⚔️ 普攻</button>
+                    <button id="btn-action-skill" onclick="setBattleCmd('skill')" class="py-2 bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-600/50 rounded font-bold text-[11px] transition shadow">✨ 绝技</button>
+                    <button id="btn-action-wait" onclick="executeUnitWait()" class="py-2 bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-600/50 rounded font-bold text-[11px] transition shadow">⌛ 待机</button>
+                    <button id="btn-action-cancel" onclick="cancelUnitSelection()" class="py-2 bg-slate-950 hover:bg-slate-900 text-slate-300 border border-slate-700 rounded font-bold text-[11px] transition shadow">✖️ 取消</button>
+                </div>
+
+                <!-- Combat Activity Log -->
+                <div class="flex items-center justify-between pt-1 border-t border-amber-900/30 text-[11px]">
+                    <div id="battle-log-last" class="text-amber-200/80 font-mono truncate max-w-[65%]">战局就绪，等待观测者部署下达指令。</div>
+                    <button id="btn-end-turn" onclick="endPlayerTurn()" class="px-3.5 py-1.5 bg-gradient-to-r from-emerald-950 to-teal-900 text-emerald-200 border border-emerald-600/80 rounded-md font-bold hover:border-emerald-400 transition text-xs shadow-lg flex items-center gap-1 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <span>结束回合</span> ➔
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. HANDBOOK TAB -->
+        <section id="tab-handbook" class="tab-content absolute inset-0 p-3 sm:p-4 overflow-y-auto hidden">
+            <!-- Handbook content rendered dynamically -->
+        </section>
+
+    </main>
+
+    <!-- Navigation Footer -->
+    <footer class="bg-abyss border-t border-amber-900/40 p-1.5 sm:p-2 z-20 shrink-0">
+        <nav class="max-w-md mx-auto grid grid-cols-5 gap-1 text-center text-[11px]">
+            <button onclick="switchTab('home')" class="py-1.5 text-amber-200/70 hover:text-amber-300 flex flex-col items-center">
+                <span>🏠</span><span>首页</span>
+            </button>
+            <button onclick="switchTab('deck')" class="py-1.5 text-amber-200/70 hover:text-amber-300 flex flex-col items-center">
+                <span>🎴</span><span>编队</span>
+            </button>
+            <button onclick="switchTab('gacha')" class="py-1.5 text-amber-200/70 hover:text-amber-300 flex flex-col items-center">
+                <span>🔮</span><span>祈愿</span>
+            </button>
+            <button onclick="switchTab('stages')" class="py-1.5 text-amber-200/70 hover:text-amber-300 flex flex-col items-center">
+                <span>🗺️</span><span>关卡</span>
+            </button>
+            <button onclick="switchTab('handbook')" class="py-1.5 text-amber-200/70 hover:text-amber-300 flex flex-col items-center">
+                <span>📜</span><span>图鉴</span>
+            </button>
+        </nav>
+    </footer>
+
+    <!-- Detailed Card Modal -->
+    <div id="card-modal" class="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 hidden" onclick="closeCardModal(event)">
+        <div class="max-w-sm w-full bg-gradient-to-b from-[#0a1b14] via-[#081510] to-[#040a08] border-2 border-amber-600/80 rounded-xl p-5 space-y-3 relative shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-start border-b border-amber-900/50 pb-2">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="card-detail-rarity" class="text-[10px] font-bold px-1.5 py-0.5 rounded border border-current font-mono">SSR</span>
+                        <span id="card-detail-stars" class="text-[11px] text-amber-400 font-bold">⭐⭐⭐⭐⭐</span>
+                        <span id="card-detail-camp" class="text-[10px] text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800/60">南山神系</span>
+                    </div>
+                    <h3 id="card-detail-name" class="text-base font-serif font-bold text-amber-200 mt-1">饕餮·深海噬者</h3>
+                </div>
+                <button onclick="closeCardModal()" class="text-amber-500/60 hover:text-amber-200 text-lg">✕</button>
+            </div>
+            
+            <div class="flex gap-3 items-center">
+                <div id="card-detail-avatar" class="w-16 h-16 rounded-full bg-void border border-amber-600/50 flex items-center justify-center text-3xl shrink-0">
+                    👾
+                </div>
+                <div class="flex-1 grid grid-cols-2 gap-1 text-[11px] bg-void/60 p-2 rounded border border-amber-900/40 font-mono">
+                    <div>定位: <b id="card-detail-role" class="text-amber-300">前排肉盾</b></div>
+                    <div>生命: <b id="card-detail-hp" class="text-emerald-400">100</b></div>
+                    <div>攻击: <b id="card-detail-atk" class="text-rose-400">20</b></div>
+                    <div>移动: <b id="card-detail-move" class="text-emerald-300">2格</b></div>
+                    <div>射程: <b id="card-detail-range" class="text-cyan-400">1格</b></div>
+                </div>
+            </div>
+
+            <!-- Skills -->
+            <div class="space-y-1.5 text-xs">
+                <div class="bg-void/60 p-2 rounded border border-amber-900/30">
+                    <div class="font-serif font-bold text-purple-300 mb-0.5">⚔️ 主动技能: <span id="card-detail-active-name">技能名</span></div>
+                    <p id="card-detail-active-desc" class="text-[11px] text-amber-100/80 leading-relaxed"></p>
+                </div>
+                <div class="bg-void/60 p-2 rounded border border-amber-900/30">
+                    <div class="font-serif font-bold text-emerald-300 mb-0.5">🛡️ 被动天赋: <span id="card-detail-passive-name">天赋名</span></div>
+                    <p id="card-detail-passive-desc" class="text-[11px] text-amber-100/80 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <div>
+                <div class="text-xs font-serif font-bold text-amber-400 mb-1">山海典籍 × 旧日档案:</div>
+                <p id="card-detail-lore" class="text-[10px] text-amber-200/60 leading-relaxed italic bg-void/40 p-2 rounded border border-amber-900/30 max-h-20 overflow-y-auto"></p>
+            </div>
+
+            <!-- Progression Actions -->
+            <div id="card-modal-actions" class="grid grid-cols-2 gap-2 pt-1">
+                <!-- Action buttons -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Battle Outcome Settlement Modal (Upgraded Victory & Defeat System) -->
+    <div id="battle-settle-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden select-none">
+        <div class="max-w-md w-full parchment-card rounded-xl p-5 text-center space-y-4 border-2 border-amber-500 shadow-[0_0_50px_rgba(217,119,6,0.3)] relative animate-[scale-in_0.3s_ease-out]">
+            <!-- Victory / Defeat Header Icon & Stars -->
+            <div class="relative">
+                <div id="settle-icon" class="text-5xl animate-bounce">🏆</div>
+                <!-- 3 Star Rating Display -->
+                <div id="settle-stars" class="flex justify-center items-center gap-2 mt-2 hidden">
+                    <span id="star-1" class="text-2xl transition-all duration-300 scale-75 opacity-30 grayscale">⭐</span>
+                    <span id="star-2" class="text-3xl transition-all duration-300 scale-75 opacity-30 grayscale">⭐</span>
+                    <span id="star-3" class="text-2xl transition-all duration-300 scale-75 opacity-30 grayscale">⭐</span>
+                </div>
+            </div>
+
+            <div>
+                <h2 id="settle-title" class="text-2xl font-serif font-bold tracking-widest text-amber-300">战役大捷</h2>
+                <div id="settle-subtitle" class="text-xs text-amber-400 font-mono mt-0.5">VICTORY</div>
+            </div>
+
+            <p id="settle-desc" class="text-xs text-amber-200/80 leading-relaxed bg-void/80 p-3 rounded-lg border border-amber-900/50 text-left max-h-24 overflow-y-auto"></p>
+
+            <!-- Combat Performance Summary (MVP, Turns, Damage) -->
+            <div id="settle-stats-panel" class="bg-void/70 p-3 rounded-lg border border-amber-900/40 text-xs text-left grid grid-cols-3 gap-2 font-mono">
+                <div class="text-center bg-abyss p-2 rounded border border-amber-900/30">
+                    <div class="text-[10px] text-amber-400">消耗回合</div>
+                    <div id="stat-turns" class="text-sm font-bold text-emerald-300 mt-0.5">1</div>
+                </div>
+                <div class="text-center bg-abyss p-2 rounded border border-amber-900/30">
+                    <div class="text-[10px] text-amber-400">输出总伤害</div>
+                    <div id="stat-damage" class="text-sm font-bold text-rose-400 mt-0.5">0</div>
+                </div>
+                <div class="text-center bg-abyss p-2 rounded border border-amber-900/30">
+                    <div class="text-[10px] text-amber-400">MVP 战将</div>
+                    <div id="stat-mvp" class="text-xs font-bold text-amber-200 mt-1 truncate">无</div>
+                </div>
+            </div>
+
+            <!-- Rewards Display -->
+            <div id="settle-rewards" class="bg-abyss/90 p-3 rounded-lg border border-amber-800/50 text-xs space-y-1 font-mono text-emerald-300 text-left shadow-inner">
+                <!-- Reward details -->
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button onclick="closeBattleSettleModal()" class="py-2.5 bg-slate-900 border border-slate-700 rounded-lg font-serif font-bold text-slate-300 hover:bg-slate-800 transition text-xs shadow">
+                    返回关卡
+                </button>
+                <button id="btn-next-stage" onclick="proceedToNextStage()" class="py-2.5 bg-gradient-to-r from-amber-800 to-amber-900 border border-amber-500 rounded-lg font-serif font-bold text-amber-100 hover:border-amber-300 transition text-xs shadow-lg flex items-center justify-center gap-1">
+                    <span>前往下一关</span> ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gacha Reveal Overlay -->
+    <div id="gacha-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col items-center justify-center p-4 hidden cursor-pointer select-none" onclick="closeGachaModal()">
+        <div class="text-amber-400 font-serif text-lg font-bold mb-3 animate-pulse tracking-widest flex items-center gap-2">
+            <span>✨</span> 虚空唤醒 · 真名降临 <span>✨</span>
+        </div>
+        <div id="gacha-modal-content" class="flex flex-wrap items-center justify-center gap-4 max-w-2xl w-full p-2" onclick="closeGachaModal()">
+            <!-- Drawn card(s) -->
+        </div>
+        <div class="mt-5 text-xs text-amber-300 font-mono bg-amber-950/90 px-5 py-2 rounded-full border border-amber-500/60 shadow-2xl">
+            ⚡ 点击屏幕任意位置收起卡牌 ⚡
+        </div>
+    </div>
+
+    <script>
+        const SAVE_KEY = "shanhai_cthulhu_save_v3";
+
+        // 4 Chapters Database
+        const CHAPTERS_DB = [
+            {
+                id: 1,
+                title: "第一章：招摇之山 · 蚀骨大泽",
+                desc: "迷雾弥漫的大泽中，有羊身魔影窥视苍生。",
+                storyIntro: "【开场】招摇之山临于西海之上，招摇之树已染异星苔藓。原本温驯的山海古兽在无名狂吟中失去理智...",
+                storyOutro: "【净化】击败鹿蜀后，异星孢子消散，古兽眼神重归清明，献上真名愿为驱使。",
+                bossCardId: "r1",
+                stages: [
+                    { id: "1-1", name: "1-1 沼泽边缘", enemies: ["r2", "r3"], isBoss: false },
+                    { id: "1-2", name: "1-2 狂乱迷音", enemies: ["r1", "r3"], isBoss: false },
+                    { id: "1-3", name: "1-3 巢穴深处 (Boss)", enemies: ["r1", "r2", "r3"], isBoss: true }
+                ]
+            },
+            {
+                id: 2,
+                title: "第二章：鹿吴之山 · 苍茫血雾",
+                desc: "炽热黑炎灼烧大地，单足怪鸟啼鸣灾异。",
+                storyIntro: "【开场】鹿吴山赤地千里，异星陨火坠入山谷。怪鸟毕方翼展遮天，黑炎吞噬了最后的理智...",
+                storyOutro: "【净化】毕方羽翼上的毒火熄灭，复化为太古吉鸟，其破妄之火可焚尽一切虚妄。",
+                bossCardId: "sr1",
+                stages: [
+                    { id: "2-1", name: "2-1 焦土试炼", enemies: ["r6", "r7"], isBoss: false },
+                    { id: "2-2", name: "2-2 血雾迷踪", enemies: ["r8", "sr2"], isBoss: false },
+                    { id: "2-3", name: "2-3 极炎之巅 (Boss)", enemies: ["sr1", "r7", "r8"], isBoss: true }
+                ]
+            },
+            {
+                id: 3,
+                title: "第三章：昆仑之丘 · 虚无神殿",
+                desc: "百眼高悬天空，昆仑陆吾沉沦为旧日守卫。",
+                storyIntro: "【开场】万山之祖昆仑之丘，已被不可名状的虚空触手蚕食。神陆吾九尾睁开无数狂乱复眼...",
+                storyOutro: "【净化】陆吾周身复眼化作繁星，归还星界守护之力，昆仑神光重现。",
+                bossCardId: "ssr3",
+                stages: [
+                    { id: "3-1", name: "3-1 圣山绝壁", enemies: ["sr3", "sr4"], isBoss: false },
+                    { id: "3-2", name: "3-2 虚空重压", enemies: ["sr5", "sr6"], isBoss: false },
+                    { id: "3-3", name: "3-3 百眼神殿 (Boss)", enemies: ["ssr3", "sr3", "sr4"], isBoss: true }
+                ]
+            },
+            {
+                id: 4,
+                title: "第四章：归墟之渊 · 终焉混沌",
+                desc: "极光与黑洞交织，创世巨龙于黑暗中睁眼。",
+                storyIntro: "【开场】归墟之渊乃万水之汇，亦是终焉旧日降临之地。烛龙掌控昼夜，却已被深渊盲目之火侵蚀...",
+                storyOutro: "【净化】烛龙之眼重绽创世之光，驱散了笼罩山海世界的克苏鲁阴霾，古老大陆迎来曙光！",
+                bossCardId: "ssr4",
+                stages: [
+                    { id: "4-1", name: "4-1 深渊入口", enemies: ["sr7", "ssr1"], isBoss: false },
+                    { id: "4-2", name: "4-2 混沌裂隙", enemies: ["ssr2", "ssr5"], isBoss: false },
+                    { id: "4-3", name: "4-3 终焉核心 (Boss)", enemies: ["ssr4", "ssr1", "ssr2"], isBoss: true }
+                ]
+            }
+        ];
+
+        // 20 Cards Full Database
+        const CARDS_DB = [
+            // R (1-8)
+            { id: "r1", name: "鹿蜀·狂乱吟唱", camp: "南山神系", rarity: "R", role: "战术控场", hp: 100, atk: 22, range: 2, move: 2, icon: "🦌", 
+              activeName: "迷音蚀心", activeDesc: "对目标造成 150% 爆破打击", activeCd: 2,
+              passiveName: "余音缭绕", passiveDesc: "自身移动力 +1", lore: "【山海】杻阳之山有兽，状如马而白首。\n【污染】虚空极光使其鸣唱变为令人癫狂的深渊杂音。" },
+            
+            { id: "r2", name: "旋龟·触手甲壳", camp: "南山神系", rarity: "R", role: "前排肉盾", hp: 160, atk: 18, range: 1, move: 1, icon: "🐢", 
+              activeName: "古神壁垒", activeDesc: "造成 130% 伤害，并护甲大增", activeCd: 2,
+              passiveName: "反击刺壳", passiveDesc: "受击时反弹所受伤害", lore: "【山海】怪水出焉，其中多玄龟。\n【污染】龟壳缝隙长满了蠕动的紫色异星触手。" },
+
+            { id: "r3", name: "鯥·泥沼爬行者", camp: "南山神系", rarity: "R", role: "辅助增益", hp: 120, atk: 20, range: 1, move: 2, icon: "🐟", 
+              activeName: "粘液束缚", activeDesc: "造成 140% 粘液重创", activeCd: 2,
+              passiveName: "泥沼适应", passiveDesc: "生命上限增加 15%", lore: "【山海】祗水中多鯥，状如牛，陵居。\n【污染】躯体腐蚀为粘稠腐质，拖拽不可名状的粘液。" },
+
+            { id: "r4", name: "猼訑·多目恐惧", camp: "西山神系", rarity: "R", role: "战术控场", hp: 110, atk: 24, range: 2, move: 2, icon: "🐐", 
+              activeName: "恐惧凝视", activeDesc: "对目标造成 150% 虚空震荡", activeCd: 2,
+              passiveName: "背后复眼", passiveDesc: "攻击不会被反击", lore: "【山海】基山有兽，状如羊，九尾四耳，其目在背。\n【污染】背上的眼睛演变为凝视深渊的无序复眼。" },
+
+            { id: "r5", name: "灌灌·幻惑迷音", camp: "东方青丘", rarity: "R", role: "远程爆破", hp: 95, atk: 26, range: 3, move: 2, icon: "🦅", 
+              activeName: "致幻羽刃", activeDesc: "远程发射羽刃造成 160% 伤害", activeCd: 2,
+              passiveName: "高空视角", passiveDesc: "伤害提高 25%", lore: "【山海】青丘山有鸟，状如鸠，其音如呵。\n【污染】羽翼散发虚空磷光，听闻其音者坠入无尽幻象。" },
+
+            { id: "r6", name: "颙·旱灾邪信", camp: "中次大陆", rarity: "R", role: "远程爆破", hp: 110, atk: 25, range: 2, move: 2, icon: "🦉", 
+              activeName: "焦土吐息", activeDesc: "对目标造成 160% 火焰属性伤害", activeCd: 2,
+              passiveName: "干旱之域", passiveDesc: "附带额外灼烧", lore: "《山海》令山有鸟，状如枭，人面四目。\n【污染】四只眼喷涌灼烧灵魂的不可名状异星之火。" },
+
+            { id: "r7", name: "蛊雕·撕裂之喙", camp: "北山神系", rarity: "R", role: "近战爆破", hp: 115, atk: 28, range: 1, move: 2, icon: "🦅", 
+              activeName: "突刺撕咬", activeDesc: "造成 170% 破甲强击", activeCd: 2,
+              passiveName: "嗜血嗅觉", passiveDesc: "击杀重置冷却", lore: "【山海】鹿吴山多蛊雕，状如雕而有角。\n【污染】巨角分裂为触须，专以此捕食狂乱灵魂。" },
+
+            { id: "r8", name: "狰·五尾邪兽", camp: "章峨之山", rarity: "R", role: "近战爆破", hp: 125, atk: 26, range: 1, move: 2, icon: "🐆", 
+              activeName: "狂乱连击", activeDesc: "连续攻击造成 160% 伤害", activeCd: 2,
+              passiveName: "五尾黑气", passiveDesc: "攻击力提升 10%", lore: "【山海】章峨山有兽，状如赤豹，五尾一角。\n【污染】五条尾巴演化为撕裂空间的黑气触手。" },
+
+            // SR (9-15)
+            { id: "sr1", name: "毕方·单足妄执", camp: "章峨之山", rarity: "SR", role: "远程爆破", hp: 140, atk: 35, range: 3, move: 2, icon: "🦩", 
+              activeName: "灭世黑炎", activeDesc: "造成 180% 火焰爆裂毁灭", activeCd: 2,
+              passiveName: "焚天之火", passiveDesc: "攻击射程 +1 格", lore: "【山海】章峨山有鸟，状如鹤，一足，赤文青质白喙。\n【污染】独足立于尸山，召引异星黑炎焚毁万物。" },
+
+            { id: "sr2", name: "驳·独角巨兽", camp: "中曲之山", rarity: "SR", role: "前排肉盾", hp: 200, atk: 28, range: 1, move: 2, icon: "🦄", 
+              activeName: "虚空践踏", activeDesc: "造成 150% 伤害与强力震撼", activeCd: 2,
+              passiveName: "辟邪黑水", passiveDesc: "受到远程伤害降低", lore: "【山海】中曲山有兽，状如马而白身黑尾，一角。\n【污染】独角贯穿虚空裂隙，蹄下溅射黑水。" },
+
+            { id: "sr3", name: "穷奇·逆理食人", camp: "四凶眷族", rarity: "SR", role: "近战爆破", hp: 160, atk: 38, range: 1, move: 2, icon: "🐅", 
+              activeName: "恶念强击", activeDesc: "造成 190% 撕裂伤害", activeCd: 2,
+              passiveName: "嗜血狂怒", passiveDesc: "生命越低攻击越高", lore: "【山海】邽山有兽，状如牛，蝟毛，名穷奇。\n【污染】旧日邪神最忠诚的猎犬，专食理智尚存者。" },
+
+            { id: "sr4", name: "梼杌·傲狠不屈", camp: "四凶眷族", rarity: "SR", role: "前排肉盾", hp: 220, atk: 26, range: 1, move: 1, icon: "🦣", 
+              activeName: "邪躯镇压", activeDesc: "造成 140% 伤害并吸血回复", activeCd: 3,
+              passiveName: "傲狠死战", passiveDesc: "锁血不倒", lore: "【山海】西方荒中有兽，状如虎而犬毛。\n【污染】肉体高度腐烂却永不倒下，化为不死傀儡。" },
+
+            { id: "sr5", name: "九尾狐·虚空千面", camp: "东方青丘", rarity: "SR", role: "战术控场", hp: 135, atk: 36, range: 2, move: 3, icon: "🦊", 
+              activeName: "精神崩解", activeDesc: "造成 160% 虚空精神冲击", activeCd: 2,
+              passiveName: "千眼魅惑", passiveDesc: "闪避率提高", lore: "【山海】青丘山有兽，状如狐而九尾。\n【污染】九条尾巴布满眨动的千眼，吸食理智。" },
+
+            { id: "sr6", name: "精卫·执念妄海", camp: "发鸠之山", rarity: "SR", role: "远程爆破", hp: 130, atk: 34, range: 3, move: 2, icon: "🕊️", 
+              activeName: "沉沦毒石", activeDesc: "对目标造成 170% 毒性沉沦", activeCd: 2,
+              passiveName: "填海执念", passiveDesc: "概率使敌人冻结", lore: "【山海】发鸠山有鸟，名精卫，常衔西山木石填东海。\n【污染】衔着带毒异星陨石，企图填平归墟深渊。" },
+
+            { id: "sr7", name: "巴蛇·吞天蠕虫", camp: "海内南经", rarity: "SR", role: "近战爆破", hp: 180, atk: 32, range: 1, move: 2, icon: "🐍", 
+              activeName: "深渊吞噬", activeDesc: "造成 180% 斩杀打击", activeCd: 3,
+              passiveName: "蠕虫之躯", passiveDesc: "每回合持续回复生命", lore: "【山海】巴蛇食象，三岁而出其骨。\n【污染】躯体变异为无尽星空蠕虫组成的聚合体。" },
+
+            // SSR (16-20)
+            { id: "ssr1", name: "饕餮·深海噬者", camp: "四凶眷族", rarity: "SSR", role: "前排肉盾", hp: 260, atk: 42, range: 1, move: 2, icon: "👾", 
+              activeName: "暴食黑洞", activeDesc: "对目标造成 200% 伤害并汲取 50% 生命", activeCd: 2,
+              passiveName: "拉莱耶之眼", passiveDesc: "最大生命值提升 30%", lore: "【山海】钩吾山有兽，羊身人面，目在腋下。\n【污染】腋下之眼直通拉莱耶深渊，贪婪吞噬物质。" },
+
+            { id: "ssr2", name: "帝江·混沌无面", camp: "天山混沌", rarity: "SSR", role: "战术控场", hp: 210, atk: 45, range: 2, move: 3, icon: "🦣", 
+              activeName: "空间折叠", activeDesc: "撕裂空间造成 210% 毁灭打击", activeCd: 2,
+              passiveName: "无面位移", passiveDesc: "行动更加迅速", lore: "【山海】天山有神，状如黄囊，赤如丹火，六足四翼，无面目。\n【污染】掌控混沌空间法则的高阶旧日眷族。" },
+
+            { id: "ssr3", name: "陆吾·百眼星空", camp: "昆仑神系", rarity: "SSR", role: "辅助增益", hp: 240, atk: 40, range: 2, move: 2, icon: "🐅", 
+              activeName: "星海监视", activeDesc: "对目标造成 180% 远古天罚", activeCd: 2,
+              passiveName: "昆仑威严", passiveDesc: "全队防御力大幅提升", lore: "【山海】昆仑之丘，神陆吾司之，虎身九尾。\n【污染】九尾高悬天空，化为俯瞰凡间苦难的百只星眼。" },
+
+            { id: "ssr4", name: "烛龙·盲目之火", camp: "钟山神系", rarity: "SSR", role: "远程爆破", hp: 250, atk: 55, range: 3, move: 1, icon: "🐉", 
+              activeName: "昼夜湮灭", activeDesc: "造成 250% 毁灭终焉打击", activeCd: 3,
+              passiveName: "极光主宰", passiveDesc: "无视敌方 50% 防御", lore: "【山海】钟山之神，视为昼，瞑为夜，吹为冬，呼为夏。\n【污染】睁眼为狂乱极光，闭眼为吞噬恒星之黑洞。" },
+
+            { id: "ssr5", name: "应龙·淹没万物", camp: "大荒东经", rarity: "SSR", role: "战术控场", hp: 230, atk: 48, range: 2, move: 2, icon: "🐊", 
+              activeName: "大洪水洗礼", activeDesc: "造成 220% 冲击狂涛伤害", activeCd: 2,
+              passiveName: "旧日雨云", passiveDesc: "攻击附带强力减速", lore: "【山海】大荒东经，应龙处南方，故南方多雨。\n【污染】所降之雨皆为带强酸与异星微生物的黑水。" }
+        ];
+
+        // Player Global State
+        let playerState = {
+            dust: 800,
+            blood: 200,
+            core: 30,
+            pityCount: 0,
+            lastFree10PullDate: "",
+            ownedCards: {},
+            deck: [],
+            clearedStages: {},
+            purifiedBosses: {},
+            unlockedHandbook: {}
+        };
+
+        // Active Battle State
+        let battleState = null;
+
+        function saveGame() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(playerState));
+            } catch(e) { console.error("Save failed:", e); }
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem(SAVE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    playerState = { ...playerState, ...parsed };
+                }
+            } catch(e) { console.error("Load failed:", e); }
+        }
+
+        function showToast(msg) {
+            let toast = document.getElementById('game-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'game-toast';
+                toast.className = 'fixed bottom-14 left-1/2 -translate-x-1/2 bg-amber-950/95 text-amber-200 border border-amber-600/80 px-4 py-2 rounded-lg text-xs z-50 shadow-2xl transition-opacity duration-300 opacity-0 pointer-events-none max-w-xs text-center';
+                document.body.appendChild(toast);
+            }
+            toast.innerText = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toast.timer);
+            toast.timer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById('tab-' + tabId);
+            if (target) target.classList.remove('hidden');
+
+            if (tabId === 'deck') renderDeckTab();
+            if (tabId === 'stages') renderStagesTab();
+            if (tabId === 'handbook') renderHandbookTab();
+        }
+
+        window.onload = function() {
+            loadGame();
+            if (Object.keys(playerState.ownedCards).length === 0) {
+                playerState.ownedCards["r1"] = { level: 1, star: 1 };
+                playerState.ownedCards["r2"] = { level: 1, star: 1 };
+                playerState.deck = ["r1", "r2"];
+                playerState.unlockedHandbook["r1"] = true;
+                playerState.unlockedHandbook["r2"] = true;
+                saveGame();
+            }
+            updateUI();
+            renderDeckTab();
+            renderStagesTab();
+            renderHandbookTab();
+        };
+
+        function updateUI() {
+            document.getElementById('res-dust').innerText = playerState.dust;
+            document.getElementById('res-blood').innerText = playerState.blood;
+            document.getElementById('res-core').innerText = playerState.core || 0;
+
+            document.getElementById('home-owned-count').innerText = `${Object.keys(playerState.ownedCards).length}/20`;
+            document.getElementById('home-squad-count').innerText = `${playerState.deck.length}/4`;
+            document.getElementById('home-boss-count').innerText = `${Object.keys(playerState.purifiedBosses).length}/4`;
+
+            const pity = playerState.pityCount || 0;
+            document.getElementById('pity-count').innerText = `${pity}/30`;
+            document.getElementById('pity-bar').style.width = `${Math.min(100, (pity / 30) * 100)}%`;
+
+            const today = new Date().toISOString().slice(0, 10);
+            const freeBtn = document.getElementById('btn-free-gacha');
+            const freeStatus = document.getElementById('free-gacha-status');
+            if (freeBtn && freeStatus) {
+                if (playerState.lastFree10PullDate === today) {
+                    freeStatus.innerText = "今日已领取";
+                    freeStatus.className = "text-[10px] bg-slate-900 px-2 py-0.5 rounded text-slate-400 border border-slate-700";
+                    freeBtn.className = "w-full sm:w-auto px-6 py-2.5 bg-slate-900/80 border border-slate-700/60 rounded font-bold text-xs text-slate-400 cursor-not-allowed opacity-75 flex items-center justify-center gap-2 mx-auto";
+                } else {
+                    freeStatus.innerText = "可领取";
+                    freeStatus.className = "text-[10px] bg-purple-950 px-2 py-0.5 rounded text-purple-300 border border-purple-700/60 animate-pulse";
+                    freeBtn.className = "w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-purple-900 via-indigo-900 to-purple-900 border border-purple-400 hover:border-purple-300 rounded font-bold text-xs text-purple-200 transition shadow-lg flex items-center justify-center gap-2 mx-auto cursor-pointer";
+                }
+            }
+        }
+
+        function getCardData(cardId) {
+            const raw = playerState.ownedCards[cardId];
+            if (typeof raw === 'number') return { level: raw, star: 1 };
+            return raw || { level: 1, star: 1 };
+        }
+
+        function calcCardStats(card, level, star) {
+            const starMult = 1 + (star - 1) * 0.25;
+            const hp = Math.floor((card.hp + (level - 1) * 18) * starMult);
+            const atk = Math.floor((card.atk + (level - 1) * 6) * starMult);
+            return { hp, atk };
+        }
+
+        function doFreeGacha10() {
+            const today = new Date().toISOString().slice(0, 10);
+            if (playerState.lastFree10PullDate === today) {
+                showToast("今日免费十连已使用，明天 0点 刷新！");
+                return;
+            }
+
+            playerState.lastFree10PullDate = today;
+            executeGachaPulls(10);
+            showToast("🎁 成功领取并使用每日免费十连！");
+        }
+
+        function doGacha(count) {
+            const cost = count * 100;
+            if (playerState.dust < cost) {
+                showToast("理智残页不足！请通关关卡获取。");
+                return;
+            }
+
+            playerState.dust -= cost;
+            executeGachaPulls(count);
+            showToast(`成功祈愿 ${count} 次！重复异兽转化为古老血晶与异域星核。`);
+        }
+
+        function executeGachaPulls(count) {
+            const container = document.getElementById('gacha-results');
+            container.innerHTML = "";
+
+            const modalContent = document.getElementById('gacha-modal-content');
+            modalContent.innerHTML = "";
+
+            const pulled = [];
+            for (let i = 0; i < count; i++) {
+                playerState.pityCount = (playerState.pityCount || 0) + 1;
+                let rarity = "R";
+
+                if (playerState.pityCount >= 30) {
+                    rarity = "SSR";
+                    playerState.pityCount = 0;
+                } else {
+                    const rand = Math.random() * 100;
+                    if (rand < 5) {
+                        rarity = "SSR";
+                        playerState.pityCount = 0;
+                    } else if (rand < 30) {
+                        rarity = "SR";
+                    }
+                }
+
+                const pool = CARDS_DB.filter(c => c.rarity === rarity);
+                const card = pool[Math.floor(Math.random() * pool.length)];
+
+                if (!playerState.ownedCards[card.id]) {
+                    playerState.ownedCards[card.id] = { level: 1, star: 1 };
+                } else {
+                    playerState.blood += (rarity === "SSR" ? 120 : rarity === "SR" ? 40 : 15);
+                    playerState.core = (playerState.core || 0) + (rarity === "SSR" ? 10 : rarity === "SR" ? 3 : 1);
+                }
+                playerState.unlockedHandbook[card.id] = true;
+                pulled.push({ card, rarity });
+            }
+
+            pulled.forEach(item => {
+                const cardEl = document.createElement('div');
+                cardEl.className = `w-16 p-2 rounded bg-abyss border text-center rarity-${item.rarity}`;
+                cardEl.innerHTML = `
+                    <div class="text-xl">${item.card.icon}</div>
+                    <div class="text-[10px] font-bold truncate mt-1 text-amber-200">${item.card.name.split('·')[0]}</div>
+                    <div class="text-[9px] opacity-75">${item.rarity}</div>
+                `;
+                container.appendChild(cardEl);
+            });
+
+            if (count === 1) {
+                const item = pulled[0];
+                const cardData = getCardData(item.card.id);
+                const stats = calcCardStats(item.card, cardData.level, cardData.star);
+                modalContent.innerHTML = `
+                    <div class="parchment-card rounded-2xl p-6 max-w-xs w-full text-center border-2 border-amber-500/80 shadow-[0_0_30px_rgba(217,119,6,0.4)] rarity-${item.rarity} transform scale-100 animate-[bounce_0.4s_ease-out]">
+                        <div class="text-xs font-mono font-bold px-3 py-1 rounded border inline-block mb-2 border-current">${item.rarity}</div>
+                        <div class="text-6xl my-4 animate-pulse">${item.card.icon}</div>
+                        <h3 class="text-lg font-serif font-bold text-amber-200">${item.card.name}</h3>
+                        <p class="text-xs text-emerald-400 font-mono mt-1">HP: ${stats.hp} | ATK: ${stats.atk} | 射程: ${item.card.range}格</p>
+                        <div class="text-[11px] text-amber-200/80 italic mt-3 bg-void/80 p-3 rounded border border-amber-900/50 leading-relaxed text-left max-h-36 overflow-y-auto">
+                            ${item.card.lore.replace(/\n/g, '<br>')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                let gridHtml = `<div class="grid grid-cols-2 xs:grid-cols-5 gap-3 w-full animate-[fade-in_0.3s_ease-out]">`;
+                pulled.forEach(item => {
+                    gridHtml += `
+                        <div class="parchment-card p-3 rounded-xl border rarity-${item.rarity} text-center flex flex-col items-center justify-between shadow-xl hover:scale-105 transition">
+                            <span class="text-[9px] font-bold font-mono px-1.5 py-0.5 rounded border border-current">${item.rarity}</span>
+                            <div class="text-3xl my-2 animate-pulse">${item.card.icon}</div>
+                            <div class="text-xs font-serif font-bold text-amber-200 truncate w-full">${item.card.name.split('·')[0]}</div>
+                        </div>
+                    `;
+                });
+                gridHtml += `</div>`;
+                modalContent.innerHTML = gridHtml;
+            }
+
+            document.getElementById('gacha-modal').classList.remove('hidden');
+            saveGame();
+            updateUI();
+        }
+
+        function closeGachaModal() {
+            const modal = document.getElementById('gacha-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function renderDeckTab() {
+            document.getElementById('deck-count').innerText = playerState.deck.length;
+
+            const squadContainer = document.getElementById('active-squad');
+            squadContainer.innerHTML = "";
+            for (let i = 0; i < 4; i++) {
+                const cardId = playerState.deck[i];
+                const card = cardId ? CARDS_DB.find(c => c.id === cardId) : null;
+                const cardData = cardId ? getCardData(cardId) : null;
+
+                const slot = document.createElement('div');
+                slot.className = `p-3 rounded border flex flex-col items-center justify-center min-h-[105px] cursor-pointer transition ${
+                    card ? `parchment-card border-amber-600/60 hover:border-amber-400 rarity-${card.rarity}` : 'bg-void/40 border-dashed border-amber-900/30 text-amber-200/30'
+                }`;
+
+                if (card) {
+                    slot.innerHTML = `
+                        <div class="text-2xl">${card.icon}</div>
+                        <div class="text-xs font-serif font-bold mt-1 text-amber-200 truncate w-full text-center">${card.name.split('·')[0]}</div>
+                        <div class="text-[10px] text-amber-400">${"⭐".repeat(cardData.star)}</div>
+                        <div class="text-[10px] text-emerald-400 font-mono">Lv.${cardData.level} | ${card.rarity}</div>
+                        <button onclick="event.stopPropagation(); removeFromDeck('${card.id}')" class="mt-2 px-2 py-0.5 text-[9px] bg-rose-950/80 text-rose-300 rounded border border-rose-800 hover:bg-rose-900 transition">卸下</button>
+                    `;
+                    slot.onclick = () => openCardModal(card.id);
+                } else {
+                    slot.innerHTML = `<span class="text-xs">阵法格 ${i + 1}</span>`;
+                }
+                squadContainer.appendChild(slot);
+            }
+
+            const inventoryContainer = document.getElementById('owned-cards-grid');
+            inventoryContainer.innerHTML = "";
+
+            Object.keys(playerState.ownedCards).forEach(cardId => {
+                const card = CARDS_DB.find(c => c.id === cardId);
+                const cardData = getCardData(cardId);
+                const stats = calcCardStats(card, cardData.level, cardData.star);
+                const inDeck = playerState.deck.includes(cardId);
+
+                const cardEl = document.createElement('div');
+                cardEl.className = `p-2.5 rounded parchment-card rarity-${card.rarity} flex flex-col justify-between relative cursor-pointer hover:scale-105 transition`;
+                cardEl.onclick = () => openCardModal(cardId);
+
+                cardEl.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <span class="text-[9px] font-bold px-1 rounded border border-current font-mono">${card.rarity}</span>
+                        <span class="text-[10px] text-emerald-400 font-mono">Lv.${cardData.level}</span>
+                    </div>
+                    <div class="text-3xl my-1 text-center">${card.icon}</div>
+                    <div class="text-xs font-serif font-bold text-amber-200 truncate">${card.name.split('·')[0]}</div>
+                    <div class="text-[9px] text-amber-400 text-center">${"⭐".repeat(cardData.star)}</div>
+                    <div class="text-[10px] text-amber-200/50 mt-1 flex justify-between font-mono">
+                        <span>HP:${stats.hp}</span>
+                        <span>ATK:${stats.atk}</span>
+                    </div>
+                    ${inDeck ? 
+                        `<div class="mt-2 text-center text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 py-0.5 rounded">已出战</div>` : 
+                        `<button onclick="event.stopPropagation(); addToDeck('${card.id}')" class="mt-2 w-full text-center text-[10px] bg-amber-950/80 hover:bg-amber-900 text-amber-200 py-0.5 rounded border border-amber-800/60 transition">上阵</button>`
+                    }
+                `;
+                inventoryContainer.appendChild(cardEl);
+            });
+        }
+
+        function addToDeck(cardId) {
+            if (playerState.deck.length >= 4) {
+                showToast("出战队伍已满（最多 4 张卡牌）");
+                return;
+            }
+            if (!playerState.deck.includes(cardId)) {
+                playerState.deck.push(cardId);
+                saveGame();
+                updateUI();
+                renderDeckTab();
+                showToast("已部署至阵法出战序列！");
+            }
+        }
+
+        function removeFromDeck(cardId) {
+            if (playerState.deck.length <= 1) {
+                showToast("出战队伍至少保留 1 张卡牌");
+                return;
+            }
+            playerState.deck = playerState.deck.filter(id => id !== cardId);
+            saveGame();
+            updateUI();
+            renderDeckTab();
+            showToast("已卸下卡牌。");
+        }
+
+        function openCardModal(cardId) {
+            const card = CARDS_DB.find(c => c.id === cardId);
+            const cardData = getCardData(cardId);
+            const stats = calcCardStats(card, cardData.level, cardData.star);
+            const isPurifiedBoss = playerState.purifiedBosses[cardId];
+
+            document.getElementById('card-detail-rarity').innerText = card.rarity;
+            document.getElementById('card-detail-rarity').className = `text-[10px] font-bold px-1.5 py-0.5 rounded border rarity-${card.rarity}`;
+            document.getElementById('card-detail-stars').innerText = "⭐".repeat(cardData.star);
+            
+            document.getElementById('card-detail-name').innerText = isPurifiedBoss ? (card.name.split('·')[0] + " · 净化真身") : card.name;
+            document.getElementById('card-detail-camp').innerText = card.camp;
+            document.getElementById('card-detail-role').innerText = card.role;
+            document.getElementById('card-detail-avatar').innerText = card.icon;
+            document.getElementById('card-detail-hp').innerText = stats.hp;
+            document.getElementById('card-detail-atk').innerText = stats.atk;
+            document.getElementById('card-detail-move').innerText = card.move + "格";
+            document.getElementById('card-detail-range').innerText = card.range + "格";
+
+            document.getElementById('card-detail-active-name').innerText = card.activeName;
+            document.getElementById('card-detail-active-desc').innerText = `${card.activeDesc} (冷却:${card.activeCd}回合)`;
+            document.getElementById('card-detail-passive-name').innerText = card.passiveName;
+            document.getElementById('card-detail-passive-desc').innerText = card.passiveDesc;
+            document.getElementById('card-detail-lore').innerText = card.lore;
+
+            const actions = document.getElementById('card-modal-actions');
+            actions.innerHTML = "";
+
+            if (playerState.ownedCards[cardId]) {
+                const upgradeCostDust = cardData.level * 20;
+                const upgradeCostBlood = cardData.level * 15;
+                const starCostBlood = cardData.star * 50;
+                const starCostCore = cardData.star * 5;
+
+                actions.innerHTML = `
+                    <button onclick="upgradeCardLevel('${cardId}')" class="py-2 px-2 bg-gradient-to-r from-emerald-950 to-teal-950 hover:from-emerald-900 text-emerald-100 rounded text-[11px] font-bold border border-emerald-600/50 flex flex-col items-center shadow">
+                        <span>升级 (Lv.${cardData.level})</span>
+                        <span class="text-[9px] text-amber-300 font-mono">(${upgradeCostDust}📜 ${upgradeCostBlood}🩸)</span>
+                    </button>
+                    ${cardData.star < 5 ? `
+                        <button onclick="ascendCardStar('${cardId}')" class="py-2 px-2 bg-gradient-to-r from-amber-950 to-amber-900 hover:from-amber-900 text-amber-100 rounded text-[11px] font-bold border border-amber-600/50 flex flex-col items-center shadow">
+                            <span>升星 (${cardData.star}★➔${cardData.star + 1}★)</span>
+                            <span class="text-[9px] text-cyan-300 font-mono">(${starCostBlood}🩸 ${starCostCore}💎)</span>
+                        </button>
+                    ` : `
+                        <div class="py-2 text-center text-xs text-amber-400 font-bold bg-amber-950/40 rounded border border-amber-800/40 flex items-center justify-center">
+                            已达最大 5★ 封顶
+                        </div>
+                    `}
+                `;
+            }
+
+            document.getElementById('card-modal').classList.remove('hidden');
+        }
+
+        function closeCardModal(event) {
+            if (event) event.stopPropagation();
+            document.getElementById('card-modal').classList.add('hidden');
+        }
+
+        function upgradeCardLevel(cardId) {
+            const cardData = getCardData(cardId);
+            const costDust = cardData.level * 20;
+            const costBlood = cardData.level * 15;
+
+            if (playerState.dust < costDust || playerState.blood < costBlood) {
+                showToast("资源不足！需要更多理智残页和古老血晶。");
+                return;
+            }
+
+            playerState.dust -= costDust;
+            playerState.blood -= costBlood;
+            cardData.level += 1;
+            playerState.ownedCards[cardId] = cardData;
+
+            saveGame();
+            updateUI();
+            openCardModal(cardId);
+            renderDeckTab();
+            showToast("升级成功！基础属性获得成长。");
+        }
+
+        function ascendCardStar(cardId) {
+            const cardData = getCardData(cardId);
+            if (cardData.star >= 5) return;
+
+            const costBlood = cardData.star * 50;
+            const costCore = cardData.star * 5;
+
+            if (playerState.blood < costBlood || (playerState.core || 0) < costCore) {
+                showToast("资源不足！升星需要古老血晶与异域星核。");
+                return;
+            }
+
+            playerState.blood -= costBlood;
+            playerState.core = (playerState.core || 0) - costCore;
+            cardData.star += 1;
+            playerState.ownedCards[cardId] = cardData;
+
+            saveGame();
+            updateUI();
+            openCardModal(cardId);
+            renderDeckTab();
+            showToast("升星突破！潜能爆发，获得 25% 额外属性加成！");
+        }
+
+        function getOrderedStages() {
+            const all = [];
+            CHAPTERS_DB.forEach(c => {
+                c.stages.forEach(s => all.push(s.id));
+            });
+            return all;
+        }
+
+        function isStageUnlocked(stageId) {
+            const allStages = getOrderedStages();
+            const idx = allStages.indexOf(stageId);
+            if (idx <= 0) return true;
+            const prevStageId = allStages[idx - 1];
+            return !!playerState.clearedStages[prevStageId];
+        }
+
+        /* BATTLE ENGINE IMPLEMENTATION */
+
+        function initBattle(chapId, stageId) {
+            if (!isStageUnlocked(stageId)) {
+                showToast("🔒 该关卡尚未解锁，请先通关前置关卡！");
+                return;
+            }
+
+            if (playerState.deck.length === 0) {
+                showToast("⚠️ 出战队伍为空！请先前往【编队】部署异兽。");
+                switchTab('deck');
+                return;
+            }
+
+            const chap = CHAPTERS_DB.find(c => c.id === chapId);
+            const stage = chap.stages.find(s => s.id === stageId);
+
+            // Initialize battle domain state with combat stats
+            battleState = {
+                chapId,
+                stage,
+                round: 1,
+                isPlayerTurn: true,
+                isProcessingTurn: false,
+                selectedUnitUid: null,
+                cmdMode: 'select', // 'select', 'move', 'attack', 'skill'
+                units: [],
+                totalDamageDealt: 0,
+                unitDamageMap: {},
+                initialPlayerCount: playerState.deck.length
+            };
+
+            // Player Units Spawn Grid Positions (6x4 grid: columns 0 & 1)
+            const playerSpawnPositions = [
+                {x: 0, y: 1}, {x: 0, y: 2}, 
+                {x: 1, y: 0}, {x: 1, y: 3}
+            ];
+
+            playerState.deck.forEach((cardId, idx) => {
+                const card = CARDS_DB.find(c => c.id === cardId);
+                const cardData = getCardData(cardId);
+                const stats = calcCardStats(card, cardData.level, cardData.star);
+                const pos = playerSpawnPositions[idx] || {x: 0, y: idx};
+
+                battleState.units.push({
+                    uid: "p_" + idx,
+                    isEnemy: false,
+                    cardId: card.id,
+                    name: card.name.split('·')[0],
+                    camp: card.camp,
+                    icon: card.icon,
+                    rarity: card.rarity,
+                    hp: stats.hp,
+                    maxHp: stats.hp,
+                    atk: stats.atk,
+                    range: card.range,
+                    move: card.move,
+                    activeName: card.activeName,
+                    activeDesc: card.activeDesc,
+                    activeCdMax: card.activeCd,
+                    activeCdCurrent: 0,
+                    x: pos.x,
+                    y: pos.y,
+                    hasActed: false,
+                    hasMovedThisTurn: false
+                });
+            });
+
+            // Enemy Spawn Grid Positions (6x4 grid: columns 4 & 5)
+            const enemySpawnPositions = [
+                {x: 5, y: 1}, {x: 5, y: 2}, 
+                {x: 4, y: 0}, {x: 4, y: 3}
+            ];
+            
+            const allStages = getOrderedStages();
+            const stageOrderIdx = Math.max(0, allStages.indexOf(stageId));
+            const statMultiplier = 1.0 + (stageOrderIdx * 0.35) + (stage.isBoss ? 0.3 : 0);
+
+            stage.enemies.forEach((enemyCardId, idx) => {
+                const card = CARDS_DB.find(c => c.id === enemyCardId);
+                const pos = enemySpawnPositions[idx] || {x: 5, y: idx};
+                const hp = Math.floor(card.hp * statMultiplier);
+                
+                battleState.units.push({
+                    uid: "e_" + idx,
+                    isEnemy: true,
+                    cardId: card.id,
+                    name: card.name.split('·')[0],
+                    camp: card.camp,
+                    icon: card.icon,
+                    rarity: card.rarity,
+                    hp: hp,
+                    maxHp: hp,
+                    atk: Math.floor(card.atk * statMultiplier),
+                    range: card.range,
+                    move: card.move,
+                    activeName: card.activeName,
+                    x: pos.x,
+                    y: pos.y,
+                    hasActed: false,
+                    hasMovedThisTurn: false
+                });
+            });
+
+            document.getElementById('battle-stage-title').innerText = stage.name;
+            switchTab('battle');
+            renderBattleGrid();
+            logBattleEvent(`战斗开始！进入第 1 回合，请选择己方角色指示行动。`);
+            updateBattlePanel("点击己方角色展开战术指令。全员行动后会自动结束回合，亦可提前点击【结束回合】。");
+        }
+
+        function setBattleCmd(mode) {
+            if (!battleState || !battleState.selectedUnitUid || !battleState.isPlayerTurn || battleState.isProcessingTurn) return;
+            const unit = battleState.units.find(u => u.uid === battleState.selectedUnitUid);
+            if (!unit || unit.hasActed) return;
+
+            if (mode === 'skill' && unit.activeCdCurrent > 0) {
+                showToast(`✨ 绝技冷却中 (还需 ${unit.activeCdCurrent} 回合)`);
+                return;
+            }
+
+            if (mode === 'move' && unit.hasMovedThisTurn) {
+                showToast(`👣 本回合已经移动过该角色！`);
+                return;
+            }
+
+            battleState.cmdMode = mode;
+            renderBattleGrid();
+            
+            const modeText = mode === 'move' ? '👣 请点击绿框空格进行移动' : 
+                             mode === 'attack' ? '⚔️ 请点击红框敌人进行普通攻击' : 
+                             mode === 'skill' ? '✨ 请点击紫框敌人释放绝技' : '请下达指令';
+            updateBattlePanel(`已选动作: <b>${modeText}</b>`);
+        }
+
+        function cancelUnitSelection() {
+            if (!battleState) return;
+            battleState.selectedUnitUid = null;
+            battleState.cmdMode = 'select';
+            renderBattleGrid();
+            updateBattlePanel("点击己方角色展开战术选项。");
+        }
+
+        function executeUnitWait() {
+            if (!battleState || !battleState.selectedUnitUid || !battleState.isPlayerTurn || battleState.isProcessingTurn) return;
+            const unit = battleState.units.find(u => u.uid === battleState.selectedUnitUid);
+            if (unit) {
+                unit.hasActed = true;
+                battleState.selectedUnitUid = null;
+                battleState.cmdMode = 'select';
+                logBattleEvent(`【待机】${unit.name} 结束了本回合行动。`);
+                renderBattleGrid();
+                checkPlayerTurnEndAuto();
+            }
+        }
+
+        function renderBattleGrid() {
+            if (!battleState) return;
+
+            const gridContainer = document.getElementById('battle-grid');
+            gridContainer.innerHTML = "";
+
+            document.getElementById('battle-round-counter').innerText = `第 ${battleState.round} 回合`;
+
+            const selectedUnit = battleState.selectedUnitUid ? 
+                battleState.units.find(u => u.uid === battleState.selectedUnitUid) : null;
+
+            // 6 Columns x 4 Rows
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const unit = getUnitAt(c, r);
+                    const cell = document.createElement('div');
+                    
+                    let cellClasses = "grid-cell rounded border flex flex-col items-center justify-between p-1 relative text-xs ";
+                    let isSelectableMove = false;
+                    let isAttackable = false;
+                    let isSkillable = false;
+
+                    if (selectedUnit && !selectedUnit.isEnemy && !selectedUnit.hasActed && battleState.isPlayerTurn && !battleState.isProcessingTurn) {
+                        const dist = Math.abs(selectedUnit.x - c) + Math.abs(selectedUnit.y - r);
+                        
+                        // Move highlights
+                        if ((battleState.cmdMode === 'move' || battleState.cmdMode === 'select') && !selectedUnit.hasMovedThisTurn) {
+                            if (!unit && dist <= selectedUnit.move && dist > 0) {
+                                isSelectableMove = true;
+                                cellClasses += "selectable-move ";
+                            }
+                        }
+
+                        // Attack highlights
+                        if (battleState.cmdMode === 'attack' || (battleState.cmdMode === 'select' && selectedUnit.hasMovedThisTurn)) {
+                            if (unit && unit.isEnemy && dist <= selectedUnit.range) {
+                                isAttackable = true;
+                                cellClasses += "selectable-attack ";
+                            }
+                        }
+
+                        // Skill highlights
+                        if (battleState.cmdMode === 'skill') {
+                            if (unit && unit.isEnemy && dist <= selectedUnit.range && selectedUnit.activeCdCurrent === 0) {
+                                isSkillable = true;
+                                cellClasses += "selectable-skill ";
+                            }
+                        }
+                    }
+
+                    if (selectedUnit && selectedUnit.x === c && selectedUnit.y === r) {
+                        cellClasses += "border-amber-400 bg-amber-950/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] ";
+                    } else if (!isSelectableMove && !isAttackable && !isSkillable) {
+                        cellClasses += "bg-void/80 border-amber-900/30 ";
+                    }
+
+                    cell.className = cellClasses;
+                    cell.onclick = () => handleCellClick(c, r, isSelectableMove, isAttackable, isSkillable);
+
+                    if (unit) {
+                        const hpPct = Math.max(0, Math.floor((unit.hp / unit.maxHp) * 100));
+                        const hpColor = unit.isEnemy ? 'bg-rose-600' : 'bg-emerald-500';
+                        
+                        cell.innerHTML = `
+                            <div class="w-full flex justify-between items-center text-[9px] font-mono leading-none">
+                                <span class="${unit.isEnemy ? 'text-rose-400 font-bold':'text-emerald-300 font-bold'} truncate max-w-[80%]">${unit.name}</span>
+                                ${unit.hasActed ? '<span class="text-slate-500">已动</span>' : ''}
+                            </div>
+                            <div class="text-2xl my-auto ${unit.hasActed ? 'opacity-40 grayscale' : 'animate-pulse'}">${unit.icon}</div>
+                            <div class="w-full space-y-0.5">
+                                <div class="text-[8px] font-mono text-center text-amber-200/80 leading-none">${unit.hp}/${unit.maxHp}</div>
+                                <div class="w-full bg-void h-1.5 rounded-full overflow-hidden border border-amber-900/40">
+                                    <div class="${hpColor} h-full transition-all" style="width: ${hpPct}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    gridContainer.appendChild(cell);
+                }
+            }
+
+            // Update Action Bar Visibility
+            const actionBar = document.getElementById('battle-action-bar');
+            if (selectedUnit && !selectedUnit.isEnemy && !selectedUnit.hasActed && battleState.isPlayerTurn && !battleState.isProcessingTurn) {
+                actionBar.classList.remove('hidden');
+                
+                const skillBtn = document.getElementById('btn-action-skill');
+                if (selectedUnit.activeCdCurrent > 0) {
+                    skillBtn.innerText = `✨ 冷却 (${selectedUnit.activeCdCurrent})`;
+                    skillBtn.className = "py-2 bg-slate-900 text-slate-500 border border-slate-700 rounded font-bold text-[11px] cursor-not-allowed";
+                } else {
+                    skillBtn.innerText = `✨ 绝技`;
+                    skillBtn.className = "py-2 bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-600/50 rounded font-bold text-[11px] transition shadow";
+                }
+
+                const moveBtn = document.getElementById('btn-action-move');
+                if (selectedUnit.hasMovedThisTurn) {
+                    moveBtn.innerText = `👣 已移动`;
+                    moveBtn.className = "py-2 bg-slate-900 text-slate-500 border border-slate-700 rounded font-bold text-[11px] cursor-not-allowed";
+                } else {
+                    moveBtn.innerText = `👣 移动`;
+                    moveBtn.className = "py-2 bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/50 rounded font-bold text-[11px] transition shadow";
+                }
+            } else {
+                actionBar.classList.add('hidden');
+            }
+
+            // End Turn Button Disable State Control
+            const endBtn = document.getElementById('btn-end-turn');
+            if (endBtn) {
+                if (!battleState.isPlayerTurn || battleState.isProcessingTurn) {
+                    endBtn.disabled = true;
+                } else {
+                    endBtn.disabled = false;
+                }
+            }
+
+            document.getElementById('battle-turn-indicator').innerText = battleState.isPlayerTurn ? "己方回合" : "敌方回合";
+            document.getElementById('battle-turn-indicator').className = battleState.isPlayerTurn ? 
+                "px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold" : 
+                "px-2 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800 font-bold animate-pulse";
+        }
+
+        function handleCellClick(x, y, isSelectableMove, isAttackable, isSkillable) {
+            if (!battleState || !battleState.isPlayerTurn || battleState.isProcessingTurn) return;
+
+            const clickedUnit = getUnitAt(x, y);
+            const selectedUnit = battleState.selectedUnitUid ? 
+                battleState.units.find(u => u.uid === battleState.selectedUnitUid) : null;
+
+            // 1. Move Execution
+            if (isSelectableMove && selectedUnit) {
+                selectedUnit.x = x;
+                selectedUnit.y = y;
+                selectedUnit.hasMovedThisTurn = true;
+                battleState.cmdMode = 'select';
+                logBattleEvent(`【移动】${selectedUnit.name} 移动至 (${x + 1}, ${y + 1}) 格。`);
+                updateBattlePanel(`<b>${selectedUnit.name}</b> 移动完毕。可继续选择【普攻 / 绝技 / 待机】。`);
+                renderBattleGrid();
+                return;
+            }
+
+            // 2. Skill Execution
+            if (isSkillable && selectedUnit && clickedUnit) {
+                performSkill(selectedUnit, clickedUnit);
+                return;
+            }
+
+            // 3. Normal Attack Execution
+            if (isAttackable && selectedUnit && clickedUnit) {
+                performAttack(selectedUnit, clickedUnit);
+                return;
+            }
+
+            // 4. Unit Selection Focus
+            if (clickedUnit) {
+                if (!clickedUnit.isEnemy) {
+                    if (clickedUnit.hasActed) {
+                        showToast("该角色本回合已行动完毕。");
+                        return;
+                    }
+                    battleState.selectedUnitUid = clickedUnit.uid;
+                    battleState.cmdMode = 'select';
+                    updateBattlePanel(`已选中: <b class="text-emerald-300">${clickedUnit.name}</b> (生命:${clickedUnit.hp}/${clickedUnit.maxHp} 攻击:${clickedUnit.atk} 移速:${clickedUnit.move} 射程:${clickedUnit.range})`);
+                } else {
+                    updateBattlePanel(`敌方单位: <b class="text-rose-400">${clickedUnit.name}</b> (生命:${clickedUnit.hp}/${clickedUnit.maxHp} 攻击:${clickedUnit.atk} 射程:${clickedUnit.range})`);
+                }
+                renderBattleGrid();
+            } else {
+                if (battleState.selectedUnitUid && battleState.cmdMode === 'select') {
+                    cancelUnitSelection();
+                }
+            }
+        }
+
+        function performAttack(attacker, defender) {
+            const damage = attacker.atk;
+            defender.hp -= damage;
+            attacker.hasActed = true;
+
+            // Combat Stats Tracking
+            battleState.totalDamageDealt += damage;
+            battleState.unitDamageMap[attacker.name] = (battleState.unitDamageMap[attacker.name] || 0) + damage;
+
+            logBattleEvent(`⚔️ 【普攻】${attacker.name} 对 ${defender.name} 造成 <b class="text-rose-400 font-bold">${damage}</b> 点物理伤害！`);
+
+            if (defender.hp <= 0) {
+                defender.hp = 0;
+                logBattleEvent(`☠️ ${defender.name} 无法抵挡撕裂，惨遭击灭崩塌！`);
+            }
+
+            battleState.selectedUnitUid = null;
+            battleState.cmdMode = 'select';
+            renderBattleGrid();
+
+            if (!checkBattleStatus()) {
+                checkPlayerTurnEndAuto();
+            }
+        }
+
+        function performSkill(attacker, defender) {
+            const damage = Math.floor(attacker.atk * 1.6);
+            defender.hp -= damage;
+            attacker.activeCdCurrent = attacker.activeCdMax;
+            attacker.hasActed = true;
+
+            // Combat Stats Tracking
+            battleState.totalDamageDealt += damage;
+            battleState.unitDamageMap[attacker.name] = (battleState.unitDamageMap[attacker.name] || 0) + damage;
+
+            logBattleEvent(`✨ 【绝技】${attacker.name} 释放【${attacker.activeName}】！对 ${defender.name} 造成 <b class="text-purple-400 font-bold">${damage}</b> 点重创！`);
+
+            if (defender.hp <= 0) {
+                defender.hp = 0;
+                logBattleEvent(`💥 ${defender.name} 被异星绝技轰为虚无碎片！`);
+            }
+
+            battleState.selectedUnitUid = null;
+            battleState.cmdMode = 'select';
+            renderBattleGrid();
+
+            if (!checkBattleStatus()) {
+                checkPlayerTurnEndAuto();
+            }
+        }
+
+        function checkPlayerTurnEndAuto() {
+            if (!battleState || battleState.isProcessingTurn) return;
+
+            const livingPlayerUnits = battleState.units.filter(u => !u.isEnemy && u.hp > 0);
+            const allActed = livingPlayerUnits.every(u => u.hasActed);
+            
+            if (allActed && livingPlayerUnits.length > 0) {
+                battleState.isProcessingTurn = true; // Lock turn immediately to avoid race condition/accidental clicks
+                renderBattleGrid(); // Disable buttons
+                logBattleEvent(`己方全员行动完毕，准备进入敌方回合...`);
+                setTimeout(() => endPlayerTurn(true), 400);
+            }
+        }
+
+        function endPlayerTurn(isAuto = false) {
+            if (!battleState || !battleState.isPlayerTurn) return;
+
+            battleState.isProcessingTurn = true;
+            battleState.isPlayerTurn = false;
+            battleState.selectedUnitUid = null;
+            battleState.cmdMode = 'select';
+
+            renderBattleGrid();
+            updateBattlePanel("⏳ 敌方旧日眷族狂暴行动中...");
+
+            setTimeout(() => runEnemyAI(), 500);
+        }
+
+        /* ENEMY AI ROUTINE */
+        function runEnemyAI() {
+            if (!battleState) return;
+
+            const enemies = battleState.units.filter(u => u.isEnemy && u.hp > 0);
+            const players = battleState.units.filter(u => !u.isEnemy && u.hp > 0);
+
+            if (enemies.length === 0 || players.length === 0) {
+                checkBattleStatus();
+                return;
+            }
+
+            // Execute enemy actions sequentially
+            let queueIndex = 0;
+
+            function processNextEnemy() {
+                if (queueIndex >= enemies.length) {
+                    finishEnemyTurn();
+                    return;
+                }
+
+                const enemy = enemies[queueIndex];
+                queueIndex++;
+
+                if (enemy.hp <= 0) {
+                    processNextEnemy();
+                    return;
+                }
+
+                // Find closest living player target
+                let target = null;
+                let minDist = 999;
+                players.forEach(p => {
+                    if (p.hp > 0) {
+                        const d = Math.abs(p.x - enemy.x) + Math.abs(p.y - enemy.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            target = p;
+                        }
+                    }
+                });
+
+                if (target) {
+                    if (minDist <= enemy.range) {
+                        const damage = enemy.atk;
+                        target.hp -= damage;
+                        logBattleEvent(`🔥 【敌袭】${enemy.name} 攻击了 ${target.name}，造成 <b class="text-rose-400 font-bold">${damage}</b> 点侵蚀伤害！`);
+                        if (target.hp <= 0) {
+                            target.hp = 0;
+                            logBattleEvent(`💀 我方 ${target.name} 理智归零倒下！`);
+                        }
+                    } else {
+                        const bestMove = findBestMoveTile(enemy, target);
+                        if (bestMove) {
+                            enemy.x = bestMove.x;
+                            enemy.y = bestMove.y;
+                            logBattleEvent(`👣 【敌方逼近】${enemy.name} 向 ${target.name} 迫近！`);
+                            
+                            const newDist = Math.abs(target.x - enemy.x) + Math.abs(target.y - enemy.y);
+                            if (newDist <= enemy.range) {
+                                const damage = enemy.atk;
+                                target.hp -= damage;
+                                logBattleEvent(`⚔️ 【敌袭】${enemy.name} 追击 ${target.name}，造成 <b class="text-rose-400 font-bold">${damage}</b> 点伤害！`);
+                                if (target.hp <= 0) {
+                                    target.hp = 0;
+                                    logBattleEvent(`💀 我方 ${target.name} 理智归零倒下！`);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                renderBattleGrid();
+
+                if (checkBattleStatus()) {
+                    return;
+                }
+
+                setTimeout(processNextEnemy, 500);
+            }
+
+            processNextEnemy();
+        }
+
+        function findBestMoveTile(enemy, target) {
+            let bestTile = null;
+            let bestDist = Math.abs(target.x - enemy.x) + Math.abs(target.y - enemy.y);
+
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const occupant = getUnitAt(c, r);
+                    const distFromEnemy = Math.abs(c - enemy.x) + Math.abs(r - enemy.y);
+                    
+                    if (!occupant && distFromEnemy <= enemy.move && distFromEnemy > 0) {
+                        const distToTarget = Math.abs(target.x - c) + Math.abs(target.y - r);
+                        if (distToTarget < bestDist) {
+                            bestDist = distToTarget;
+                            bestTile = { x: c, y: r };
+                        }
+                    }
+                }
+            }
+
+            return bestTile;
+        }
+
+        function finishEnemyTurn() {
+            if (!battleState) return;
+
+            battleState.round += 1;
+            battleState.isPlayerTurn = true;
+            battleState.isProcessingTurn = false;
+
+            // Reset player unit flags and tick skill cooldowns
+            battleState.units.forEach(u => {
+                u.hasActed = false;
+                u.hasMovedThisTurn = false;
+                if (!u.isEnemy && u.activeCdCurrent > 0) {
+                    u.activeCdCurrent -= 1;
+                }
+            });
+
+            logBattleEvent(`--- 第 ${battleState.round} 回合开始！己方全员恢复行动能力 ---`);
+            updateBattlePanel("己方回合开始！点击角色下达作战指令。");
+            renderBattleGrid();
+        }
+
+        function getUnitAt(x, y) {
+            if (!battleState || !battleState.units) return null;
+            return battleState.units.find(u => u.x === x && u.y === y && u.hp > 0);
+        }
+
+        function updateBattlePanel(msg) {
+            const panel = document.getElementById('unit-info-panel');
+            if (panel) panel.innerHTML = msg;
+        }
+
+        function logBattleEvent(msg) {
+            const logEl = document.getElementById('battle-log-last');
+            if (logEl) logEl.innerHTML = msg;
+        }
+
+        function surrenderBattle() {
+            battleState = null;
+            switchTab('stages');
+            showToast("已撤回远征营地。");
+        }
+
+        /* BATTLE SETTLEMENT MODALS */
+        function checkBattleStatus() {
+            if (!battleState) return false;
+
+            const playerAlive = battleState.units.filter(u => !u.isEnemy && u.hp > 0);
+            const enemyAlive = battleState.units.filter(u => u.isEnemy && u.hp > 0);
+
+            if (enemyAlive.length === 0) {
+                // Victory Settlement
+                const stage = battleState.stage;
+                const chapId = battleState.chapId;
+
+                let stars = 1;
+                if (battleState.round <= 5) stars++;
+                if (playerAlive.length === battleState.initialPlayerCount) stars++;
+
+                const prevStars = typeof playerState.clearedStages[stage.id] === 'number' ? playerState.clearedStages[stage.id] : (playerState.clearedStages[stage.id] ? 1 : 0);
+                playerState.clearedStages[stage.id] = Math.max(prevStars, stars);
+
+                let rewardDust = 120 + chapId * 40;
+                let rewardBlood = 40 + chapId * 20;
+                let rewardCore = stage.isBoss ? (8 + chapId * 3) : 2;
+
+                playerState.dust += rewardDust;
+                playerState.blood += rewardBlood;
+                playerState.core = (playerState.core || 0) + rewardCore;
+
+                let rewardHtml = `
+                    <div class="flex items-center gap-2"><span>📜</span> 理智残页 <b class="text-emerald-300 ml-auto">+${rewardDust}</b></div>
+                    <div class="flex items-center gap-2"><span>🩸</span> 古老血晶 <b class="text-rose-300 ml-auto">+${rewardBlood}</b></div>
+                    <div class="flex items-center gap-2"><span>💎</span> 异域星核 <b class="text-cyan-300 ml-auto">+${rewardCore}</b></div>
+                `;
+
+                const chap = CHAPTERS_DB.find(c => c.id === chapId);
+                if (stage.isBoss && chap && chap.bossCardId) {
+                    const bossId = chap.bossCardId;
+                    playerState.purifiedBosses[bossId] = true;
+                    if (!playerState.ownedCards[bossId]) {
+                        playerState.ownedCards[bossId] = { level: 1, star: 1 };
+                        rewardHtml += `<div class="text-amber-300 font-bold mt-2 pt-2 border-t border-amber-800/40 flex items-center justify-between">
+                            <span>✨ 净化旧日 Boss</span> <span>【${CARDS_DB.find(c=>c.id===bossId).name.split('·')[0]}】</span>
+                        </div>`;
+                    }
+                    playerState.unlockedHandbook[bossId] = true;
+                }
+
+                saveGame();
+                updateUI();
+
+                setTimeout(() => {
+                    showBattleSettleModal(true, stars, "战役大捷", stage.isBoss ? chap.storyOutro : "大荒之中的克苏鲁异变被顺利压制，旧日残存的污染迷雾正渐渐散去！", rewardHtml);
+                }, 300);
+
+                return true;
+            }
+
+            if (playerAlive.length === 0) {
+                // Defeat Settlement
+                setTimeout(() => {
+                    showBattleSettleModal(false, 0, "战役败北", "全员理智陷入沉沦！未能在狂乱中压制旧日污染。建议前往【编队】进行卡牌升级与升星。");
+                }, 300);
+
+                return true;
+            }
+
+            return false;
+        }
+
+        function playVictorySound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = [261.63, 329.63, 392.00, 523.25];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.12);
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.12 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.12);
+                    osc.stop(ctx.currentTime + idx * 0.12 + 0.35);
+                });
+            } catch(e) { console.log("Audio FX error", e); }
+        }
+
+        function showBattleSettleModal(isWin, stars, title, desc, rewardsHtml = "") {
+            document.getElementById('settle-icon').innerText = isWin ? "🏆" : "☠️";
+            document.getElementById('settle-title').innerText = title;
+            document.getElementById('settle-title').className = `text-2xl font-serif font-bold tracking-widest ${isWin ? 'text-amber-300' : 'text-rose-400'}`;
+            document.getElementById('settle-subtitle').innerText = isWin ? "VICTORY" : "DEFEAT";
+            document.getElementById('settle-subtitle').className = `text-xs font-mono ${isWin ? 'text-amber-400' : 'text-rose-500'}`;
+            document.getElementById('settle-desc').innerText = desc;
+            
+            const starsContainer = document.getElementById('settle-stars');
+            if (isWin && stars > 0) {
+                starsContainer.classList.remove('hidden');
+                playVictorySound();
+                for (let i = 1; i <= 3; i++) {
+                    const starEl = document.getElementById(`star-${i}`);
+                    if (i <= stars) {
+                        setTimeout(() => {
+                            starEl.className = "text-2xl sm:text-3xl transition-all duration-300 scale-125 opacity-100 grayscale-0 drop-shadow-[0_0_10px_rgba(245,158,11,0.8)]";
+                        }, (i - 1) * 200);
+                    } else {
+                        starEl.className = "text-2xl sm:text-3xl transition-all duration-300 scale-75 opacity-30 grayscale";
+                    }
+                }
+            } else {
+                starsContainer.classList.add('hidden');
+            }
+
+            document.getElementById('stat-turns').innerText = battleState ? battleState.round : 1;
+            document.getElementById('stat-damage').innerText = battleState ? battleState.totalDamageDealt : 0;
+            
+            let mvpName = "无";
+            let maxDmg = 0;
+            if (battleState && battleState.unitDamageMap) {
+                Object.entries(battleState.unitDamageMap).forEach(([name, dmg]) => {
+                    if (dmg > maxDmg) {
+                        maxDmg = dmg;
+                        mvpName = name;
+                    }
+                });
+            }
+            document.getElementById('stat-mvp').innerText = mvpName;
+
+            const rewardsEl = document.getElementById('settle-rewards');
+            if (rewardsHtml) {
+                rewardsEl.innerHTML = rewardsHtml;
+                rewardsEl.classList.remove('hidden');
+            } else {
+                rewardsEl.classList.add('hidden');
+            }
+
+            const btnNext = document.getElementById('btn-next-stage');
+            if (isWin) {
+                btnNext.classList.remove('hidden');
+            } else {
+                btnNext.classList.add('hidden');
+            }
+
+            document.getElementById('battle-settle-modal').classList.remove('hidden');
+        }
+
+        function proceedToNextStage() {
+            if (!battleState || !battleState.stage) {
+                closeBattleSettleModal();
+                return;
+            }
+            const currentStageId = battleState.stage.id;
+            const allStages = getOrderedStages();
+            const currIdx = allStages.indexOf(currentStageId);
+            
+            closeBattleSettleModal();
+
+            if (currIdx >= 0 && currIdx < allStages.length - 1) {
+                const nextStageId = allStages[currIdx + 1];
+                let nextChapId = battleState.chapId;
+                CHAPTERS_DB.forEach(c => {
+                    if (c.stages.some(s => s.id === nextStageId)) nextChapId = c.id;
+                });
+                setTimeout(() => {
+                    initBattle(nextChapId, nextStageId);
+                }, 250);
+            } else {
+                showToast("🎉 恭喜！您已通关目前山海异闻录全部关卡！");
+            }
+        }
+
+        function closeBattleSettleModal() {
+            document.getElementById('battle-settle-modal').classList.add('hidden');
+            battleState = null;
+            switchTab('stages');
+        }
+
+        function renderStagesTab() {
+            const container = document.getElementById('tab-stages');
+            if (!container) return;
+
+            let html = `<div class="max-w-2xl mx-auto space-y-4 p-2 sm:p-4 overflow-y-auto max-h-full">`;
+            CHAPTERS_DB.forEach(chap => {
+                html += `
+                    <div class="parchment-card p-4 rounded-lg border border-amber-800/60 shadow-lg">
+                        <h3 class="text-base font-serif font-bold text-amber-300 mb-1">${chap.title}</h3>
+                        <p class="text-xs text-amber-200/70 mb-2">${chap.desc}</p>
+                        <div class="bg-void/80 p-2.5 rounded text-[11px] text-amber-200/70 italic mb-3 border border-amber-900/30">${chap.storyIntro}</div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                `;
+
+                chap.stages.forEach(stage => {
+                    const starCount = typeof playerState.clearedStages[stage.id] === 'number' ? playerState.clearedStages[stage.id] : (playerState.clearedStages[stage.id] ? 1 : 0);
+                    const cleared = starCount > 0;
+                    const unlocked = isStageUnlocked(stage.id);
+
+                    let bgStyle = 'bg-void/80 border-amber-900/50';
+                    if (cleared) {
+                        bgStyle = 'bg-emerald-950/40 border-emerald-800/60';
+                    } else if (!unlocked) {
+                        bgStyle = 'bg-void/40 border-slate-800/50 opacity-60';
+                    }
+
+                    html += `
+                        <div class="p-2.5 rounded border ${bgStyle} flex flex-col justify-between">
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-xs font-bold ${unlocked ? 'text-amber-200' : 'text-slate-500'}">${stage.name}</span>
+                                    ${cleared ? `<span class="text-[10px] text-amber-400 font-mono">${"⭐".repeat(starCount)}</span>` : (!unlocked ? '<span class="text-[10px] text-slate-500 font-mono">🔒 未解锁</span>' : '')}
+                                </div>
+                                <div class="text-[10px] ${unlocked ? 'text-amber-200/50' : 'text-slate-600'}">${stage.isBoss ? '⚠️ Boss 关卡' : '普通关卡'}</div>
+                            </div>
+                            ${unlocked ? `
+                                <button onclick="initBattle(${chap.id}, '${stage.id}')" class="mt-2 w-full py-1 bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700 rounded text-xs transition font-bold shadow">
+                                    ${cleared ? '再次挑战' : '开启出征'}
+                                </button>
+                            ` : `
+                                <button disabled class="mt-2 w-full py-1 bg-slate-900/60 text-slate-500 border border-slate-800 rounded text-xs cursor-not-allowed">
+                                    🔒 前置关卡未解锁
+                                </button>
+                            `}
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderHandbookTab() {
+            const container = document.getElementById('tab-handbook');
+            if (!container) return;
+
+            let html = `
+                <div class="max-w-3xl mx-auto space-y-4 p-2 sm:p-4 overflow-y-auto max-h-full">
+                    <div class="text-center mb-4">
+                        <h2 class="text-lg font-serif font-bold text-amber-300">山海图谱 · 古老档案</h2>
+                        <p class="text-xs text-amber-200/60">解析虚空污染与已被净化异兽图谱</p>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            `;
+
+            CARDS_DB.forEach(card => {
+                const isUnlocked = playerState.unlockedHandbook[card.id] || playerState.ownedCards[card.id];
+                const isPurified = playerState.purifiedBosses[card.id];
+
+                html += `
+                    <div onclick="${isUnlocked ? `openCardModal('${card.id}')` : ''}" class="p-3 rounded border text-center transition cursor-pointer ${
+                        isUnlocked ? `parchment-card border-amber-700/60 hover:scale-105 rarity-${card.rarity}` : 'bg-void/40 border-slate-800 opacity-50 grayscale'
+                    }">
+                        <div class="text-3xl mb-1">${isUnlocked ? card.icon : '❓'}</div>
+                        <div class="text-xs font-serif font-bold text-amber-200 truncate">${isUnlocked ? card.name.split('·')[0] : '???'}</div>
+                        <div class="text-[10px] font-mono mt-1 ${isUnlocked ? 'text-amber-400' : 'text-slate-500'}">
+                            ${isUnlocked ? (isPurified ? '✨ 已净化' : '已解锁') : '未解锁'}
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div></div>`;
+            container.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
